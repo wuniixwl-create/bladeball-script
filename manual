@@ -1,0 +1,34 @@
+-- Blade Ball Manual Spam (только для ознакомления, риск бана высок)
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = game.CoreGui
+
+local button = Instance.new("TextButton")
+button.Size = UDim2.new(0, 120, 0, 40)
+button.Position = UDim2.new(0, 20, 0, 20)
+button.Text = "Manual Spam"
+button.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+button.TextColor3 = Color3.fromRGB(255, 255, 255)
+button.Parent = gui
+
+local activated = false
+
+button.MouseButton1Click:Connect(function()
+    activated = not activated
+    button.Text = activated and "Spam ON" or "Manual Spam"
+
+    task.spawn(function()
+        while activated do
+            local args = {
+                1.5,
+                CFrame.new(-254.29, 112.14, -119.27) * CFrame.Angles(-2.03, 0.57, 2.31),
+                { ["2617721424"] = Vector3.new(-273.40, -724.80, -20.92) },
+                { 910, 154 }
+            }
+            pcall(function()
+                game:GetService("ReplicatedStorage").Remotes.ParryAttempt:FireServer(unpack(args))
+            end)
+            game:GetService("RunService").Heartbeat:Wait()
+        end
+    end)
+end)
