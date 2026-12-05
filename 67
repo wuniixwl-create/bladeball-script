@@ -1,19 +1,10 @@
-loadstring((function()
-    local src = [==[
--- Blade Ball Manual Spam + Binds (для ознакомления; риск бана высок)
+local loader = loadstring or load; local src = [==[
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
 local player = Players.LocalPlayer
-
-local state = {
-    active = false,
-    bind = Enum.KeyCode.E,
-    delay = 0,
-}
-
+local state = { active = false, bind = Enum.KeyCode.E, delay = 0 }
 local function makeArgs()
     return {
         1.5,
@@ -22,42 +13,31 @@ local function makeArgs()
         { 910, 154 }
     }
 end
-
 local function fireParry()
-    local remote = ReplicatedStorage:FindFirstChild("Remotes")
-        and ReplicatedStorage.Remotes:FindFirstChild("ParryAttempt")
+    local r = ReplicatedStorage:FindFirstChild("Remotes")
+    local remote = r and r:FindFirstChild("ParryAttempt")
     if not remote then return end
-    pcall(function()
-        remote:FireServer(unpack(makeArgs()))
-    end)
+    pcall(function() remote:FireServer(unpack(makeArgs())) end)
 end
-
 local spamThread
 local function startSpam()
     if spamThread then return end
     spamThread = task.spawn(function()
         while state.active do
             fireParry()
-            if state.delay > 0 then
-                task.wait(state.delay)
-            else
-                RunService.Heartbeat:Wait()
-            end
+            if state.delay > 0 then task.wait(state.delay) else RunService.Heartbeat:Wait() end
         end
         spamThread = nil
     end)
 end
-
-local function stopSpam()
-    state.active = false
-end
-
+local function stopSpam() state.active = false end
+local pg = player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui", 10)
+if not pg then warn("PlayerGui not found") return end
 local gui = Instance.new("ScreenGui")
 gui.Name = "BB_ManualSpam"
 gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-gui.Parent = player:WaitForChild("PlayerGui")
-
+gui.Parent = pg
 local frame = Instance.new("Frame")
 frame.Size = UDim2.new(0, 220, 0, 150)
 frame.Position = UDim2.new(0, 20, 0, 20)
@@ -66,22 +46,19 @@ frame.BorderSizePixel = 0
 frame.Active = true
 frame.Draggable = true
 frame.Parent = gui
-
 local corner = Instance.new("UICorner")
 corner.CornerRadius = UDim.new(0, 8)
 corner.Parent = frame
-
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -10, 0, 24)
 title.Position = UDim2.new(0, 5, 0, 5)
 title.BackgroundTransparency = 1
-title.Text = "Manual Spam — OFF"
+title.Text = "Manual Spam - OFF"
 title.TextColor3 = Color3.fromRGB(255, 255, 255)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 14
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = frame
-
 local toggle = Instance.new("TextButton")
 toggle.Size = UDim2.new(1, -20, 0, 32)
 toggle.Position = UDim2.new(0, 10, 0, 36)
@@ -91,11 +68,9 @@ toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
 toggle.Font = Enum.Font.Gotham
 toggle.TextSize = 13
 toggle.Parent = frame
-
-local toggleCorner = Instance.new("UICorner")
-toggleCorner.CornerRadius = UDim.new(0, 6)
-toggleCorner.Parent = toggle
-
+local tc = Instance.new("UICorner")
+tc.CornerRadius = UDim.new(0, 6)
+tc.Parent = toggle
 local bindBtn = Instance.new("TextButton")
 bindBtn.Size = UDim2.new(1, -20, 0, 28)
 bindBtn.Position = UDim2.new(0, 10, 0, 74)
@@ -105,11 +80,9 @@ bindBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 bindBtn.Font = Enum.Font.Gotham
 bindBtn.TextSize = 12
 bindBtn.Parent = frame
-
-local bindCorner = Instance.new("UICorner")
-bindCorner.CornerRadius = UDim.new(0, 6)
-bindCorner.Parent = bindBtn
-
+local bc = Instance.new("UICorner")
+bc.CornerRadius = UDim.new(0, 6)
+bc.Parent = bindBtn
 local status = Instance.new("TextLabel")
 status.Size = UDim2.new(1, -20, 0, 20)
 status.Position = UDim2.new(0, 10, 0, 108)
@@ -120,55 +93,28 @@ status.Font = Enum.Font.Gotham
 status.TextSize = 11
 status.TextXAlignment = Enum.TextXAlignment.Left
 status.Parent = frame
-
 local function setActive(v)
     state.active = v
-    title.Text = "Manual Spam — " .. (v and "ON" or "OFF")
+    title.Text = "Manual Spam - " .. (v and "ON" or "OFF")
     toggle.BackgroundColor3 = v and Color3.fromRGB(180, 40, 40) or Color3.fromRGB(40, 40, 40)
     toggle.Text = v and "Spam ON (E)" or "Toggle (E)"
     status.Text = v and "Status: spamming" or "Status: idle"
-    if v then
-        startSpam()
-    else
-        stopSpam()
-    end
+    if v then startSpam() else stopSpam() end
 end
-
-toggle.MouseButton1Click:Connect(function()
-    setActive(not state.active)
-end)
-
+toggle.MouseButton1Click:Connect(function() setActive(not state.active) end)
 local awaitingBind = false
 bindBtn.MouseButton1Click:Connect(function()
     awaitingBind = true
-    bindBtn.Text = "Нажми клавишу..."
+    bindBtn.Text = "Press key..."
 end)
-
 UserInputService.InputBegan:Connect(function(input, processed)
     if processed then return end
-
     if awaitingBind and input.UserInputType == Enum.UserInputType.Keyboard then
         state.bind = input.KeyCode
         awaitingBind = false
         bindBtn.Text = "Bind: " .. input.KeyCode.Name
         return
     end
-
-    if input.KeyCode == state.bind then
-        setActive(not state.active)
-    end
+    if input.KeyCode == state.bind then setActive(not state.active) end
 end)
-]==]
-
-    -- Страховка: если в источнике случайно оказались две копии —
-    -- обрезаем по второму заголовку, оставляя только первую.
-    local first = src:find("%-%-%s*Blade Ball Manual Spam %+ Binds")
-    if first then
-        local second = src:find("%-%-%s*Blade Ball Manual Spam %+ Binds", first + 1)
-        if second then
-            src = src:sub(1, second - 1)
-        end
-    end
-
-    return src
-end)())()
+]==]; local f, err = loader(src); if f then f() else warn("load error: " .. tostring(err)) end
