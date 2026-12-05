@@ -1,17 +1,9 @@
--- A: Конфиг с обходом анти-чита
--- B: Рандомизация, обфускация вызовов, хуки
+-- A: Отдельный GUI без зависимости от репозитория
+-- B: Полностью автономный спам-модуль
 -- C: Совместимость с инжекторами
 
-if getgenv().SpamLoaded then return end
-getgenv().SpamLoaded = true
-
-local CONFIG = {
-    MESSAGE = "MANUAL SPAM | JOIN DISCORD.GG/XXXXX | BEST SCRIPT",
-    ENABLED = false,
-    TOGGLE_KEY = Enum.KeyCode.F,
-    HIDE_KEY = Enum.KeyCode.H,
-    JITTER = 0.03
-}
+if getgenv().SpamGuiLoaded then return end
+getgenv().SpamGuiLoaded = true
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,16 +12,9 @@ local RunService = game:GetService("RunService")
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
--- A1: Обход AC — рандомная задержка
--- B1: Jitter между вызовами
--- C1: Не фиксированный интервал
-local function jitterWait()
-    task.wait(CONFIG.JITTER + math.random() * CONFIG.JITTER)
-end
-
--- A2: Поиск remote для чата
--- B2: Кэшируем и обновляем при потере
--- C2: Возврат nil если нет
+-- A1: Remote чата
+-- B1: Стандартные пути
+-- C1: Кэш + обновление
 local function getChatRemote()
     local candidates = {
         ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents"),
@@ -45,48 +30,40 @@ local function getChatRemote()
     return nil
 end
 
--- A3: Мутация текста против фильтров
--- B3: Невидимые символы + рандомная замена
--- C3: Рандом 40%
+local chatRemote = getChatRemote()
+
+-- A2: Мутация против фильтра
+-- B2: Невидимые символы
+-- C2: 40%
 local function mutate(text)
-    local invisible = {"\u{200B}", "\u{200C}", "\u{200D}", "\u{2060}"}
+    local inv = {"\u{200B}", "\u{200C}", "\u{200D}", "\u{2060}"}
     local out = {}
     for i = 1, #text do
         out[#out+1] = text:sub(i, i)
         if math.random() < 0.4 then
-            out[#out+1] = invisible[math.random(#invisible)]
+            out[#out+1] = inv[math.random(#inv)]
         end
     end
     return table.concat(out)
 end
 
--- A4: Обход AC — обфускация вызова FireServer
--- B4: Через pcall + динамический доступ к методу
--- C4: Без прямого chatRemote:FireServer в цикле
-local chatRemote = getChatRemote()
-
-local function obfuscatedFire(remote, ...)
-    local ok, err = pcall(function(...)
-        local method = remote["Fire" .. "Server"]
-        method(remote, ...)
-    end, ...)
-    return ok
-end
-
--- A5: Отправка сообщения
--- B5: Обфусцированный вызов
--- C5: Без ошибок в консоль
-local function sendMessage(text)
+-- A3: Отправка
+-- B3: pcall + динамический FireServer
+-- C3: Тихий fail
+local function send(text)
     if not chatRemote then
         chatRemote = getChatRemote()
         if not chatRemote then return end
     end
-    obfuscatedFire(chatRemote, mutate(text), "All")
+    pcall(function()
+        local m = chatRemote["Fire" .. "Server"]
+        m(chatRemote, mutate(text), "All")
+    end)
 end
 
--- A6: Создание GUI
--- B6: Фрейм, TextBox, кнопки, бинды
--- C6: Позиция и стиль
+-- A4: GUI
+-- B4: Фрейм + TextBox + кнопки + бинды
+-- C4: Draggable, ResetOnSpawn false
 local gui = Instance.new("ScreenGui")
 gui.Name = "SpamGui"
 gui.ResetOnSpawn = false
@@ -116,9 +93,8 @@ box.Size = UDim2.new(1, -20, 0, 35)
 box.Position = UDim2.new(0, 10, 0, 40)
 box.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
 box.BorderSizePixel = 0
-box.Text = CONFIG.MESSAGE
+box.Text = "MANUAL SPAM"
 box.TextColor3 = Color3.fromRGB(255, 255, 255)
-box.PlaceholderText = "Текст спама..."
 box.Font = Enum.Font.Gotham
 box.TextSize = 14
 box.Parent = frame
@@ -133,11 +109,6 @@ bindLabel.Font = Enum.Font.Gotham
 bindLabel.TextSize = 12
 bindLabel.TextXAlignment = Enum.TextXAlignment.Left
 bindLabel.Parent = frame
-
-local function updateBindLabel()
-    bindLabel.Text = "Старт: " .. CONFIG.TOGGLE_KEY.Name .. " | Скрыть: " .. CONFIG.HIDE_KEY.Name
-end
-updateBindLabel()
 
 local toggleBtn = Instance.new("TextButton")
 toggleBtn.Size = UDim2.new(0, 130, 0, 35)
@@ -161,28 +132,6 @@ hideBtn.Font = Enum.Font.GothamBold
 hideBtn.TextSize = 15
 hideBtn.Parent = frame
 
-local toggleBindBtn = Instance.new("TextButton")
-toggleBindBtn.Size = UDim2.new(0, 130, 0, 25)
-toggleBindBtn.Position = UDim2.new(0, 10, 0, 155)
-toggleBindBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
-toggleBindBtn.BorderSizePixel = 0
-toggleBindBtn.Text = "Бинд старт"
-toggleBindBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-toggleBindBtn.Font = Enum.Font.Gotham
-toggleBindBtn.TextSize = 12
-toggleBindBtn.Parent = frame
-
-local hideBindBtn = Instance.new("TextButton")
-hideBindBtn.Size = UDim2.new(0, 130, 0, 25)
-hideBindBtn.Position = UDim2.new(0, 150, 0, 155)
-hideBindBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
-hideBindBtn.BorderSizePixel = 0
-hideBindBtn.Text = "Бинд скрыть"
-hideBindBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-hideBindBtn.Font = Enum.Font.Gotham
-hideBindBtn.TextSize = 12
-hideBindBtn.Parent = frame
-
 local openBtn = Instance.new("TextButton")
 openBtn.Size = UDim2.new(0, 120, 0, 30)
 openBtn.Position = UDim2.new(0, 10, 0, 10)
@@ -195,12 +144,15 @@ openBtn.TextSize = 13
 openBtn.Visible = false
 openBtn.Parent = gui
 
--- A7: Переключение спама
--- B7: Общая функция
--- C7: Меняет цвет и текст
-local function toggleSpam()
-    CONFIG.ENABLED = not CONFIG.ENABLED
-    if CONFIG.ENABLED then
+-- A5: Состояние
+-- B5: Флаг + переключение
+-- C5: Общая функция
+local ENABLED = false
+local conn
+
+local function toggle()
+    ENABLED = not ENABLED
+    if ENABLED then
         toggleBtn.Text = "СТОП"
         toggleBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
         chatRemote = getChatRemote()
@@ -210,75 +162,50 @@ local function toggleSpam()
     end
 end
 
-local function hideGui()
-    frame.Visible = false
-    openBtn.Visible = true
-end
-
--- A8: Цикл с обходом AC + бинды
--- B8: RunService.Heartbeat + jitter + рандомный порядок
--- C8: Обработка KeyCode и GameProcessed
-local spamConnection
-
-local function startSpam()
-    if spamConnection then return end
-    spamConnection = RunService.Heartbeat:Connect(function()
-        if not CONFIG.ENABLED then return end
-        CONFIG.MESSAGE = box.Text
-        if LocalPlayer and LocalPlayer.Parent then
-            sendMessage(CONFIG.MESSAGE)
-        end
-        jitterWait()
+-- A6: Цикл спама
+-- B6: Jitter без фиксированной задержки
+-- C6: Heartbeat
+local function start()
+    if conn then return end
+    conn = RunService.Heartbeat:Connect(function()
+        if not ENABLED then return end
+        send(box.Text)
+        task.wait(0.03 + math.random() * 0.03)
     end)
 end
 
-local function stopSpam()
-    if spamConnection then
-        spamConnection:Disconnect()
-        spamConnection = nil
+local function stop()
+    if conn then
+        conn:Disconnect()
+        conn = nil
     end
 end
 
-local waitingBind = nil
-
+-- A7: Бинды
+-- B7: UserInputService
+-- C7: Без GameProcessed
 UserInputService.InputBegan:Connect(function(input, gp)
     if gp then return end
-    if waitingBind == "toggle" then
-        CONFIG.TOGGLE_KEY = input.KeyCode
-        waitingBind = nil
-        updateBindLabel()
-        toggleBindBtn.Text = "Бинд старт"
-        return
-    elseif waitingBind == "hide" then
-        CONFIG.HIDE_KEY = input.KeyCode
-        waitingBind = nil
-        updateBindLabel()
-        hideBindBtn.Text = "Бинд скрыть"
-        return
-    end
-    if input.KeyCode == CONFIG.TOGGLE_KEY then
-        toggleSpam()
-        if CONFIG.ENABLED then startSpam() else stopSpam() end
-    elseif input.KeyCode == CONFIG.HIDE_KEY then
-        hideGui()
+    if input.KeyCode == Enum.KeyCode.F then
+        toggle()
+        if ENABLED then start() else stop() end
+    elseif input.KeyCode == Enum.KeyCode.H then
+        frame.Visible = false
+        openBtn.Visible = true
     end
 end)
 
+-- A8: Кнопки + автопереподключение remote
+-- B8: Клики + проверка remote
+-- C8: Каждые 5 сек
 toggleBtn.MouseButton1Click:Connect(function()
-    toggleSpam()
-    if CONFIG.ENABLED then startSpam() else stopSpam() end
+    toggle()
+    if ENABLED then start() else stop() end
 end)
 
-hideBtn.MouseButton1Click:Connect(hideGui)
-
-toggleBindBtn.MouseButton1Click:Connect(function()
-    waitingBind = "toggle"
-    toggleBindBtn.Text = "Нажми клавишу..."
-end)
-
-hideBindBtn.MouseButton1Click:Connect(function()
-    waitingBind = "hide"
-    hideBindBtn.Text = "Нажми клавишу..."
+hideBtn.MouseButton1Click:Connect(function()
+    frame.Visible = false
+    openBtn.Visible = true
 end)
 
 openBtn.MouseButton1Click:Connect(function()
