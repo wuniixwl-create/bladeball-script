@@ -1,0 +1,333 @@
+-- Blade Ball Manual Spam + Binds (для ознакомления; риск бана высок)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+
+-- ==== Состояние ====
+local state = {
+    active = false,        -- спам включён
+    bind = Enum.KeyCode.E, -- клавиша-переключатель (E)
+    delay = 0,             -- задержка между вызовами (0 = каждый Heartbeat)
+}
+
+-- ==== Аргументы вызова ParryAttempt (как в manual) ====
+local function makeArgs()
+    return {
+        1.5,
+        CFrame.new(-254.29, 112.14, -119.27) * CFrame.Angles(-2.03, 0.57, 2.31),
+        { ["2617721424"] = Vector3.new(-273.40, -724.80, -20.92) },
+        { 910, 154 }
+    }
+end
+
+local function fireParry()
+    local remote = ReplicatedStorage:FindFirstChild("Remotes")
+        and ReplicatedStorage.Remotes:FindFirstChild("ParryAttempt")
+    if not remote then return end
+    pcall(function()
+        remote:FireServer(unpack(makeArgs()))
+    end)
+end
+
+-- ==== Цикл спама ====
+local spamThread
+local function startSpam()
+    if spamThread then return end
+    spamThread = task.spawn(function()
+        while state.active do
+            fireParry()
+            if state.delay > 0 then
+                task.wait(state.delay)
+            else
+                RunService.Heartbeat:Wait()
+            end
+        end
+        spamThread = nil
+    end)
+end
+
+local function stopSpam()
+    state.active = false
+    -- поток завершится сам по условию while
+end
+
+-- ==== GUI ====
+local gui = Instance.new("ScreenGui")
+gui.Name = "BB_ManualSpam"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 220, 0, 150)
+frame.Position = UDim2.new(0, 20, 0, 20)
+frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 8)
+corner.Parent = frame
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -10, 0, 24)
+title.Position = UDim2.new(0, 5, 0, 5)
+title.BackgroundTransparency = 1
+title.Text = "Manual Spam — OFF"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 14
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = frame
+
+local toggle = Instance.new("TextButton")
+toggle.Size = UDim2.new(1, -20, 0, 32)
+toggle.Position = UDim2.new(0, 10, 0, 36)
+toggle.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+toggle.Text = "Toggle (E)"
+toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggle.Font = Enum.Font.Gotham
+toggle.TextSize = 13
+toggle.Parent = frame
+
+local toggleCorner = Instance.new("UICorner")
+toggleCorner.CornerRadius = UDim.new(0, 6)
+toggleCorner.Parent = toggle
+
+local bindBtn = Instance.new("TextButton")
+bindBtn.Size = UDim2.new(1, -20, 0, 28)
+bindBtn.Position = UDim2.new(0, 10, 0, 74)
+bindBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+bindBtn.Text = "Bind: E"
+bindBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+bindBtn.Font = Enum.Font.Gotham
+bindBtn.TextSize = 12
+bindBtn.Parent = frame
+
+local bindCorner = Instance.new("UICorner")
+bindCorner.CornerRadius = UDim.new(0, 6)
+bindCorner.Parent = bindBtn
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, -20, 0, 20)
+status.Position = UDim2.new(0, 10, 0, 108)
+status.BackgroundTransparency = 1
+status.Text = "Status: idle"
+status.TextColor3 = Color3.fromRGB(180, 180, 180)
+status.Font = Enum.Font.Gotham
+status.TextSize = 11
+status.TextXAlignment = Enum.TextXAlignment.Left
+status.Parent = frame
+
+-- ==== Логика переключения ====
+local function setActive(v)
+    state.active = v
+    title.Text = "Manual Spam — " .. (v and "ON" or "OFF")
+    toggle.BackgroundColor3 = v and Color3.fromRGB(180, 40, 40) or Color3.fromRGB(40, 40, 40)
+    toggle.Text = v and "Spam ON (E)" or "Toggle (E)"
+    status.Text = v and "Status: spamming" or "Status: idle"
+    if v then
+        startSpam()
+    else
+        stopSpam()
+    end
+end
+
+toggle.MouseButton1Click:Connect(function()
+    setActive(not state.active)
+end)
+
+-- ==== Смена бинда ====
+local awaitingBind = false
+bindBtn.MouseButton1Click:Connect(function()
+    awaitingBind = true
+    bindBtn.Text = "Нажми клавишу..."
+end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+    if processed then return end
+
+    if awaitingBind and input.UserInputType == Enum.UserInputType.Keyboard then
+        state.bind = input.KeyCode
+        awaitingBind = false
+        bindBtn.Text = "Bind: " .. input.KeyCode.Name
+        return
+    end
+
+    if input.KeyCode == state.bind then
+        setActive(not state.active)
+    end
+end)
+
+-- ==== Автозапуск не нужен: спам включается кнопкой/биндом ====-- Blade Ball Manual Spam + Binds (для ознакомления; риск бана высок)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+
+-- ==== Состояние ====
+local state = {
+    active = false,        -- спам включён
+    bind = Enum.KeyCode.E, -- клавиша-переключатель (E)
+    delay = 0,             -- задержка между вызовами (0 = каждый Heartbeat)
+}
+
+-- ==== Аргументы вызова ParryAttempt (как в manual) ====
+local function makeArgs()
+    return {
+        1.5,
+        CFrame.new(-254.29, 112.14, -119.27) * CFrame.Angles(-2.03, 0.57, 2.31),
+        { ["2617721424"] = Vector3.new(-273.40, -724.80, -20.92) },
+        { 910, 154 }
+    }
+end
+
+local function fireParry()
+    local remote = ReplicatedStorage:FindFirstChild("Remotes")
+        and ReplicatedStorage.Remotes:FindFirstChild("ParryAttempt")
+    if not remote then return end
+    pcall(function()
+        remote:FireServer(unpack(makeArgs()))
+    end)
+end
+
+-- ==== Цикл спама ====
+local spamThread
+local function startSpam()
+    if spamThread then return end
+    spamThread = task.spawn(function()
+        while state.active do
+            fireParry()
+            if state.delay > 0 then
+                task.wait(state.delay)
+            else
+                RunService.Heartbeat:Wait()
+            end
+        end
+        spamThread = nil
+    end)
+end
+
+local function stopSpam()
+    state.active = false
+    -- поток завершится сам по условию while
+end
+
+-- ==== GUI ====
+local gui = Instance.new("ScreenGui")
+gui.Name = "BB_ManualSpam"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 220, 0, 150)
+frame.Position = UDim2.new(0, 20, 0, 20)
+frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 8)
+corner.Parent = frame
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -10, 0, 24)
+title.Position = UDim2.new(0, 5, 0, 5)
+title.BackgroundTransparency = 1
+title.Text = "Manual Spam — OFF"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 14
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = frame
+
+local toggle = Instance.new("TextButton")
+toggle.Size = UDim2.new(1, -20, 0, 32)
+toggle.Position = UDim2.new(0, 10, 0, 36)
+toggle.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+toggle.Text = "Toggle (E)"
+toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggle.Font = Enum.Font.Gotham
+toggle.TextSize = 13
+toggle.Parent = frame
+
+local toggleCorner = Instance.new("UICorner")
+toggleCorner.CornerRadius = UDim.new(0, 6)
+toggleCorner.Parent = toggle
+
+local bindBtn = Instance.new("TextButton")
+bindBtn.Size = UDim2.new(1, -20, 0, 28)
+bindBtn.Position = UDim2.new(0, 10, 0, 74)
+bindBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+bindBtn.Text = "Bind: E"
+bindBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+bindBtn.Font = Enum.Font.Gotham
+bindBtn.TextSize = 12
+bindBtn.Parent = frame
+
+local bindCorner = Instance.new("UICorner")
+bindCorner.CornerRadius = UDim.new(0, 6)
+bindCorner.Parent = bindBtn
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, -20, 0, 20)
+status.Position = UDim2.new(0, 10, 0, 108)
+status.BackgroundTransparency = 1
+status.Text = "Status: idle"
+status.TextColor3 = Color3.fromRGB(180, 180, 180)
+status.Font = Enum.Font.Gotham
+status.TextSize = 11
+status.TextXAlignment = Enum.TextXAlignment.Left
+status.Parent = frame
+
+-- ==== Логика переключения ====
+local function setActive(v)
+    state.active = v
+    title.Text = "Manual Spam — " .. (v and "ON" or "OFF")
+    toggle.BackgroundColor3 = v and Color3.fromRGB(180, 40, 40) or Color3.fromRGB(40, 40, 40)
+    toggle.Text = v and "Spam ON (E)" or "Toggle (E)"
+    status.Text = v and "Status: spamming" or "Status: idle"
+    if v then
+        startSpam()
+    else
+        stopSpam()
+    end
+end
+
+toggle.MouseButton1Click:Connect(function()
+    setActive(not state.active)
+end)
+
+-- ==== Смена бинда ====
+local awaitingBind = false
+bindBtn.MouseButton1Click:Connect(function()
+    awaitingBind = true
+    bindBtn.Text = "Нажми клавишу..."
+end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+    if processed then return end
+
+    if awaitingBind and input.UserInputType == Enum.UserInputType.Keyboard then
+        state.bind = input.KeyCode
+        awaitingBind = false
+        bindBtn.Text = "Bind: " .. input.KeyCode.Name
+        return
+    end
+
+    if input.KeyCode == state.bind then
+        setActive(not state.active)
+    end
+end)
+
+-- ==== Автозапуск не нужен: спам включается кнопкой/биндом ====
